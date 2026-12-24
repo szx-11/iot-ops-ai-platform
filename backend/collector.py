@@ -119,6 +119,8 @@ class DeviceCollector:
                 self._ser = serial.Serial(port=serial_port, baudrate=baudrate, timeout=0.6)
                 self.serial_port = serial_port
                 self.baudrate = baudrate
+                self.storage.resolve_device_alarms("STM32-02", [])
+                self.storage.resolve_device_alarms("STM32-03", [])
             else:
                 self._close_serial()
             self.mode = mode
@@ -384,6 +386,8 @@ class DeviceCollector:
         }
 
     def get_all_devices(self) -> List[Dict[str, Any]]:
+        if self.mode == "serial":
+            return [self.get_device_snapshot("STM32-01")]
         return [self.get_device_snapshot(did) for did in self.devices]
 
     def get_status(self) -> Dict[str, Any]:
