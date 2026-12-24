@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IoT Ops &amp; AI 智能排障巡检平台 (RS485 / Modbus RTU)</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111a2e;
+      --panel-2: #16223b;
+      --border: #233354;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --mono: "JetBrains Mono", "Fira Code", Consolas, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 22px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-dot {
+      width: 11px; height: 11px; border-radius: 50%;
+      background: var(--ok); box-shadow: 0 0 10px var(--ok);
+    }
+    .brand h1 { font-size: 17px; font-weight: 600; letter-spacing: 0.3px; }
+    .brand span { font-size: 12px; color: var(--muted); display: block; }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    select, input, button {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 12px;
+    }
+    button { cursor: pointer; transition: 0.15s; font-weight: 500; }
+    button:hover { border-color: var(--accent); color: #fff; }
+    .btn-primary { background: #0284c7; border-color: #0284c7; color: #fff; }
+    .btn-primary:hover { background: #0369a1; }
+    .btn-danger { background: rgba(239, 68, 68, 0.15); border-color: #ef4444; color: #fca5a5; }
+    .btn-danger:hover { background: rgba(239, 68, 68, 0.3); }
+    .btn-ok { background: rgba(34, 197, 94, 0.15); border-color: #22c55e; color: #86efac; }
+    .btn-ok:hover { background: rgba(34, 197, 94, 0.3); }
+
+    main { max-width: 1440px; margin: 0 auto; padding: 18px 20px 32px; display: flex; flex-direction: column; gap: 16px; }
+
+    /* KPI Strip */
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+    .kpi {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .kpi-label { font-size: 12px; color: var(--muted); }
+    .kpi-val { font-size: 24px; font-weight: 700; font-family: var(--mono); }
+    .kpi-sub { font-size: 11px; color: var(--muted); }
+
+    /* Layout Rows */
+    .grid-2 { display: grid; grid-template-columns: 1.35fr 1fr; gap: 16px; }
+    @media (max-width: 1024px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .card-header {
+      padding: 12px 16px; border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
+    .card-title { font-size: 14px; font-weight: 600; }
+    .card-body { padding: 14px 16px; }
+
+    /* Device Cards */
+    .devices-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; }
+    .dev-card {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 12px;
+      display: flex; flex-direction: column; gap: 10px; transition: 0.15s;
+    }
+    .dev-card.selected { border-color: var(--accent); box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35); }
+    .dev-card.fault { border-color: var(--danger); }
+    .dev-card.warn { border-color: var(--warn); }
+    .dev-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .dev-name { font-size: 13px; font-weight: 600; }
+    .dev-loc { font-size: 11px; color: var(--muted); }
+    .badge {
+      font-size: 11px; padding: 2px 7px; border-radius: 999px; font-weight: 600; white-space: nowrap;
+    }
+    .badge-ok { background: rgba(34, 197, 94, 0.15); color: #4ade80; }
+    .badge-warn { background: rgba(245, 158, 11, 0.18); color: #fbbf24; }
+    .badge-fault { background: rgba(239, 68, 68, 0.2); color: #f87171; }
+
+    .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-family: var(--mono); }
+    .metric { background: rgba(11, 17, 32, 0.65); padding: 7px 9px; border-radius: 6px; }
+    .metric label { display: block; font-size: 10px; color: var(--muted); font-family: sans-serif; }
+    .metric strong { font-size: 14px; }
+
+    .dev-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+    .dev-actions button { flex: 1; padding: 5px 8px; font-size: 11px; }
+
+    /* Fault Injection Bar */
+    .fault-bar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+      padding: 10px 14px; background: rgba(239, 68, 68, 0.06);
+      border: 1px dashed rgba(239, 68, 68, 0.35); border-radius: 8px;
+    }
+    .fault-bar span { font-size: 12px; color: #fca5a5; font-weight: 600; margin-right: 4px; }
+
+    /* Packet Monitor */
+    .pkt-table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 11.5px; }
+    .pkt-table th, .pkt-table td { padding: 7px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+    .pkt-table th { color: var(--muted); font-family: sans-serif; font-weight: 500; }
+    .pkt-scroll { max-height: 280px; overflow-y: auto; }
+    .tx-hex { color: #38bdf8; }
+    .rx-hex { color: #4ade80; }
+    .rx-err { color: #f87171; }
+
+    /* Alarms & AI Diagnosis */
+    .alarm-list { display: flex; flex-direction: column; gap: 8px; max-height: 220px; overflow-y: auto; }
+    .alarm-item {
+      background: var(--panel-2); border-left: 3px solid var(--danger); border-radius: 6px; padding: 9px 11px;
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    }
+    .alarm-item.WARNING { border-left-color: var(--warn); }
+    .alarm-msg { font-size: 12px; }
+    .alarm-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    .diag-box {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 13px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .diag-title { font-size: 14px; font-weight: 600; color: var(--accent); }
+    .diag-engine { font-size: 11px; color: var(--muted); }
+    .sop-list { display: flex; flex-direction: column; gap: 7px; }
+    .sop-step {
+      background: rgba(11, 17, 32, 0.7); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px;
+      font-size: 12px;
+    }
+    .sop-step strong { color: #7dd3fc; display: block; margin-bottom: 2px; }
+    .ask-row { display: flex; gap: 8px; margin-top: 4px; }
+    .ask-row input { flex: 1; }
+
+    /* Chart */
+    .chart-wrap { width: 100%; height: 170px; background: rgba(11, 17, 32, 0.55); border-radius: 8px; padding: 8px; }
+    svg { width: 100%; height: 100%; display: block; }
+    .toast {
+      position: fixed; bottom: 18px; right: 18px; background: #1e293b; border: 1px solid var(--accent);
+      padding: 10px 14px; border-radius: 8px; font-size: 12px; display: none; z-index: 99;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-dot" id="runDot"></div>
+      <div>
+        <h1>物联网终端 RS485/Modbus 巡检与 AI 智能排障平台</h1>
+        <span>STM32F103C8T6 + DS18B20 + BH1750 + W25Q32 + RS485 Modbus RTU</span>
+      </div>
+    </div>
+    <div class="toolbar">
+      <select id="modeSelect">
+        <option value="sim">仿真演示模式 (3节点 RS485)</option>
+        <option value="serial">RS485 真机串口模式 (USB转485)</option>
+      </select>
+      <select id="portSelect" style="display:none; min-width:130px;"></select>
+      <select id="baudSelect" style="display:none;">
+        <option value="9600" selected>9600 bps</option>
+        <option value="115200">115200 bps</option>
+      </select>
+      <button class="btn-primary" onclick="applyMode()">应用模式</button>
+      <button onclick="exportCsv()">导出清洗巡检 CSV</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- KPI 栏 -->
+    <section class="kpi-grid">
+      <div class="kpi">
+        <span class="kpi-label">在线终端数</span>
+        <span class="kpi-val" id="kpiOnline">- / -</span>
+        <span class="kpi-sub">RS485 Modbus RTU 轮询</span>
+      </div>
+      <div class="kpi">
+        <span class="kpi-label">Modbus 报文成功率</span>
+        <span class="kpi-val" id="kpiRate">100%</span>
+        <span class="kpi-sub" id="kpiPackets">累计收发 0 帧</span>
+      </div>
+      <div class="kpi">
+        <span class="kpi-label">当前活跃告警</span>
+        <span class="kpi-val" id="kpiAlarms" style="color:var(--ok)">0</span>
+        <span class="kpi-sub">自动关联 FAE 排障 SOP</span>
+      </div>
+      <div class="kpi">
+        <span class="kpi-label">已清洗异常脏数据</span>
+        <span class="kpi-val" id="kpiFlagged">0</span>
+        <span class="kpi-sub" id="kpiTotalRec">总入库记录 0 条</span>
+      </div>
+    </section>
+
+    <!-- 故障注入实操演示区 -->
+    <section class="fault-bar">
+      <span>现场故障模拟（用于测试告警与 AI 排障）：</span>
+      <select id="faultTarget">
+        <option value="STM32-01">1号温室终端 (Slave 1)</option>
+        <option value="STM32-02">2号墒情终端 (Slave 2)</option>
+        <option value="STM32-03">3号泵房网关 (Slave 3)</option>
+      </select>
+      <button class="btn-danger" onclick="injectFault('RS485_TIMEOUT')">断开 RS485 线 (超时)</button>
+      <button class="btn-danger" onclick="injectFault('CRC_ERROR')">注入 CRC16 干扰错误</button>
+      <button class="btn-danger" onclick="injectFault('UNDERVOLTAGE')">模拟供电欠压 (&lt;3.0V)</button>
+      <button class="btn-danger" onclick="injectFault('DS18B20_OPEN')">DS18B20 断线 (-127°C)</button>
+      <button class="btn-danger" onclick="injectFault('BH1750_ERR')">BH1750 I2C 故障</button>
+      <button class="btn-danger" onclick="injectFault('WIFI_OFFLINE')">WiFi 断网 / Flash 积压</button>
+      <button class="btn-ok" onclick="clearAllFaults()">一键恢复全部正常</button>
+    </section>
+
+    <!-- 第一行：设备终端状态 + AI 排障助手 -->
+    <section class="grid-2">
+      <div style="display:flex; flex-direction:column; gap:16px;">
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">实时终端监测列表（点击设备查看趋势曲线）</span>
+            <span style="font-size:11px; color:var(--muted)" id="lastSync">同步中...</span>
+          </div>
+          <div class="card-body">
+            <div class="devices-grid" id="devicesGrid"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title" id="chartTitle">温度清洗曲线趋势（已剔除脏数据）</span>
+            <span style="font-size:11px; color:var(--muted)">蓝色：清洗后有效温度 (°C)</span>
+          </div>
+          <div class="card-body">
+            <div class="chart-wrap">
+              <svg id="trendChart" viewBox="0 0 600 150" preserveAspectRatio="none"></svg>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右侧：实时告警 + AI 智能诊断 -->
+      <div style="display:flex; flex-direction:column; gap:16px;">
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">实时异常告警队列</span>
+            <span style="font-size:11px; color:var(--muted)">点击“AI诊断”生成四步排查 SOP</span>
+          </div>
+          <div class="card-body">
+            <div class="alarm-list" id="alarmList">
+              <div style="font-size:12px; color:var(--muted);">当前所有终端运行正常，无活跃告警。</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="flex:1;">
+          <div class="card-header">
+            <span class="card-title">AI 现场排障助手（供电 → 接线 → 协议 → 传感器）</span>
+          </div>
+          <div class="card-body" style="display:flex; flex-direction:column; gap:10px;">
+            <div class="ask-row">
+              <input id="diagInput" placeholder="输入现场问题，如：RS485 收到乱码 CRC 错误怎么排查？" />
+              <button class="btn-primary" onclick="askCustomDiagnosis()">诊断</button>
+            </div>
+            <div class="diag-box" id="diagBox">
+              <div style="font-size:12px; color:var(--muted);">
+                点击上方任一设备/告警的 <strong>“AI诊断”</strong>，或在输入框提问，系统将结合最新 RS485 原始报文自动输出 FAE 标准四步排查清单。
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 底部：原始 Modbus RTU 十六进制抓包窗口 -->
+    <section class="card">
+      <div class="card-header">
+        <span class="card-title">RS485 Modbus RTU 原始报文抓包监视器（0x03 读寄存器 / 0x06 写控制）</span>
+        <span style="font-size:11px; color:var(--muted)">实时展示 Hex 帧与 CRC16 校验结果</span>
+      </div>
+      <div class="card-body pkt-scroll">
+        <table class="pkt-table">
+          <thead>
+            <tr>
+              <th>时间</th>
+              <th>设备 / 从站</th>
+              <th>发送请求帧 (TX Hex)</th>
+              <th>接收响应帧 (RX Hex)</th>
+              <th>CRC16</th>
+              <th>耗时</th>
+              <th>诊断说明</th>
+            </tr>
+          </thead>
+          <tbody id="packetBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    let selectedDeviceId = "STM32-01";
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.style.display = "block";
+      setTimeout(() => (t.style.display = "none"), 2800);
+    }
+
+    document.getElementById("modeSelect").addEventListener("change", (e) => {
+      const isSerial = e.target.value === "serial";
+      document.getElementById("portSelect").style.display = isSerial ? "inline-block" : "none";
+      document.getElementById("baudSelect").style.display = isSerial ? "inline-block" : "none";
+    });
+
+    async function applyMode() {
+      const mode = document.getElementById("modeSelect").value;
+      const serial_port = document.getElementById("portSelect").value || "";
+      const baudrate = parseInt(document.getElementById("baudSelect").value, 10) || 9600;
+      const res = await fetch("/api/config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode, serial_port, baudrate }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast("切换失败: " + (data.detail || "请检查串口连接"));
+        return;
+      }
+      showToast(mode === "serial" ? `已切换至真机串口 ${serial_port}` : "已切换至仿真模式");
+      refresh();
+    }
+
+    async function injectFault(faultType) {
+      const device_id = document.getElementById("faultTarget").value;
+      selectedDeviceId = device_id;
+      const res = await fetch("/api/fault/inject", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ device_id, fault_type: faultType }),
+      });
+      if (res.ok) {
+        showToast(`已向 ${device_id} 注入故障: ${faultType}`);
+        await refresh();
+        runDiagnosis(device_id, "");
+      }
+    }
+
+    async function clearAllFaults() {
+      await fetch("/api/fault/clear", { method: "POST" });
+      showToast("所有终端故障已清除，恢复正常运行");
+      refresh();
+    }
+
+    async function toggleActuator(deviceId, turnOn) {
+      const res = await fetch("/api/control", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ device_id: deviceId, turn_on: turnOn }),
+      });
+      if (res.ok) {
+        showToast(`已发送 Modbus 0x06 指令：${deviceId} 执行机构${turnOn ? "启动" : "停止"}`);
+        refresh();
+      }
+    }
+
+    async function runDiagnosis(deviceId, alarmCode = "", question = "") {
+      const box = document.getElementById("diagBox");
+      box.innerHTML = `<div style="font-size:12px; color:var(--accent);">正在结合最新 RS485 报文与 SOP 知识库生成诊断报告...</div>`;
+      const res = await fetch("/api/diagnose", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ device_id: deviceId, alarm_code: alarmCode, question }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        box.innerHTML = `<div style="color:var(--danger);font-size:12px;">诊断失败：${data.detail}</div>`;
+        return;
+      }
+      const d = data.diagnosis;
+      const r = d.result;
+      const stepsHtml = (r.four_step_checklist || [])
+        .map((s) => `<div class="sop-step"><strong>${s.layer}</strong>${s.action}</div>`)
+        .join("");
+      const evidence = r.context_evidence
+        ? `<div style="font-size:11px; color:var(--muted); font-family:var(--mono); background:rgba(0,0,0,0.25); padding:6px 8px; border-radius:5px;">
+             设备: ${r.context_evidence.device} | TX: ${r.context_evidence.latest_tx} | RX: ${r.context_evidence.latest_rx}
+           </div>`
+        : "";
+      box.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <div class="diag-title">${r.title || "诊断结果"}</div>
+          <span class="badge ${r.severity && r.severity.includes('高') ? 'badge-fault' : 'badge-warn'}">${r.severity || '巡检'}</span>
+        </div>
+        <div class="diag-engine">诊断引擎: ${d.engine} | 时间: ${d.timestamp}</div>
+        ${evidence}
+        <div style="font-size:12px;"><strong>根因分析：</strong>${r.root_cause || ""}</div>
+        <div class="sop-list">${stepsHtml}</div>
+        <div style="font-size:11.5px; color:#86efac;"><strong>预防与优化建议：</strong>${r.preventive_tip || ""}（预计处理时长：${r.expected_fix_time || "10分钟"}）</div>
+      `;
+    }
+
+    function askCustomDiagnosis() {
+      const q = document.getElementById("diagInput").value.trim();
+      runDiagnosis(selectedDeviceId, "", q);
+    }
+
+    function exportCsv() {
+      window.location.href = "/api/export/csv";
+    }
+
+    function renderChart(records) {
+      const svg = document.getElementById("trendChart");
+      const pts = records.filter((r) => r.cleaned_temp_c !== null && r.cleaned_temp_c !== undefined);
+      if (pts.length < 2) {
+        svg.innerHTML = `<text x="300" y="80" fill="#94a3b8" text-anchor="middle" font-size="13">等待更多有效清洗样本生成趋势图...</text>`;
+        return;
+      }
+      const vals = pts.map((p) => p.cleaned_temp_c);
+      const minV = Math.min(...vals) - 1;
+      const maxV = Math.max(...vals) + 1;
+      const span = Math.max(1, maxV - minV);
+      const W = 600, H = 150, padL = 38, padR = 14, padT = 16, padB = 22;
+
+      const coords = pts.map((p, i) => {
+        const x = padL + (i / (pts.length - 1)) * (W - padL - padR);
+        const y = H - padB - ((p.cleaned_temp_c - minV) / span) * (H - padT - padB);
+        return [x.toFixed(1), y.toFixed(1), p.cleaned_temp_c];
+      });
+      const poly = coords.map((c) => `${c[0]},${c[1]}`).join(" ");
+      const dots = coords.map((c) => `<circle cx="${c[0]}" cy="${c[1]}" r="2.6" fill="#38bdf8" />`).join("");
+      svg.innerHTML = `
+        <line x1="${padL}" y1="${padT}" x2="${W - padR}" y2="${padT}" stroke="#233354" stroke-dasharray="3,3" />
+        <line x1="${padL}" y1="${H - padB}" x2="${W - padR}" y2="${H - padB}" stroke="#233354" />
+        <text x="4" y="${padT + 4}" fill="#94a3b8" font-size="10">${maxV.toFixed(1)}°</text>
+        <text x="4" y="${H - padB + 3}" fill="#94a3b8" font-size="10">${minV.toFixed(1)}°</text>
+        <polyline fill="none" stroke="#38bdf8" stroke-width="2.2" points="${poly}" />
+        ${dots}
+        <text x="${W - padR}" y="${H - 5}" fill="#94a3b8" font-size="10" text-anchor="end">最新有效温度: ${vals[vals.length - 1]}°C (共 ${pts.length} 点)</text>
+      `;
+    }
+
+    async function refresh() {
+      try {
+        const res = await fetch("/api/overview");
+        const data = await res.json();
+
+        // 更新串口下拉列表
+        const portSel = document.getElementById("portSelect");
+        const ports = data.collector.available_ports || [];
+        if (ports.length && portSel.options.length === 0) {
+          ports.forEach((p) => {
+            const opt = document.createElement("option");
+            opt.value = p.device;
+            opt.textContent = `${p.device} (${p.description})`;
+            portSel.appendChild(opt);
+          });
+        } else if (!ports.length && portSel.options.length === 0) {
+          const opt = document.createElement("option");
+          opt.value = "";
+          opt.textContent = "未检测到串口设备";
+          portSel.appendChild(opt);
+        }
+
+        // KPI
+        const s = data.stats;
+        document.getElementById("kpiOnline").textContent = `${s.online_devices} / ${s.total_devices}`;
+        document.getElementById("kpiRate").textContent = `${s.packet_success_rate}%`;
+        document.getElementById("kpiPackets").textContent = `累计收发 ${s.total_packets} 帧`;
+        const alarmEl = document.getElementById("kpiAlarms");
+        alarmEl.textContent = s.active_alarms;
+        alarmEl.style.color = s.active_alarms > 0 ? "var(--danger)" : "var(--ok)";
+        document.getElementById("kpiFlagged").textContent = s.flagged_records;
+        document.getElementById("kpiTotalRec").textContent = `总入库记录 ${s.total_records} 条`;
+        document.getElementById("lastSync").textContent = "更新于 " + new Date().toLocaleTimeString();
+
+        // Devices
+        const grid = document.getElementById("devicesGrid");
+        grid.innerHTML = data.devices
+          .map((d) => {
+            const stClass = d.quality_status === "FAULT" ? "fault" : d.quality_status === "WARNING" ? "warn" : "";
+            const badgeClass = d.quality_status === "FAULT" ? "badge-fault" : d.quality_status === "WARNING" ? "badge-warn" : "badge-ok";
+            const badgeText = !d.online ? "离线/超时" : d.quality_status === "FAULT" ? "严重异常" : d.quality_status === "WARNING" ? "警告" : "在线正常";
+            const selClass = d.device_id === selectedDeviceId ? "selected" : "";
+            return `
+              <div class="dev-card ${stClass} ${selClass}" onclick="selectDevice('${d.device_id}')">
+                <div class="dev-top">
+                  <div>
+                    <div class="dev-name">${d.name}</div>
+                    <div class="dev-loc">${d.location} · Slave ID: ${d.slave_id}</div>
+                  </div>
+                  <span class="badge ${badgeClass}">${badgeText}</span>
+                </div>
+                <div class="metrics">
+                  <div class="metric"><label>DS18B20 温度</label><strong>${d.temperature_c ?? "--"} °C</strong></div>
+                  <div class="metric"><label>BH1750 光照</label><strong>${d.lux ?? "--"} Lux</strong></div>
+                  <div class="metric"><label>供电电压</label><strong>${d.voltage_mv ? (d.voltage_mv / 1000).toFixed(2) + " V" : "--"}</strong></div>
+                  <div class="metric"><label>W25Q32 缓存</label><strong>${d.flash_cached} 条</strong></div>
+                </div>
+                <div class="dev-actions" onclick="event.stopPropagation()">
+                  <button onclick="toggleActuator('${d.device_id}', ${!d.actuator_on})">${d.actuator_on ? "停止电机/继电器" : "启动电机/继电器"}</button>
+                  <button class="btn-primary" onclick="runDiagnosis('${d.device_id}')">AI 诊断</button>
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+
+        // Alarms
+        const aList = document.getElementById("alarmList");
+        if (!data.alarms.length) {
+          aList.innerHTML = `<div style="font-size:12px; color:var(--muted);">当前所有终端运行正常，无活跃告警。</div>`;
+        } else {
+          aList.innerHTML = data.alarms
+            .map(
+              (a) => `
+              <div class="alarm-item ${a.level}">
+                <div>
+                  <div class="alarm-msg"><strong>[${a.device_id}]</strong> ${a.message}</div>
+                  <div class="alarm-meta">${a.timestamp} · 错误码: ${a.code}</div>
+                </div>
+                <button class="btn-primary" onclick="runDiagnosis('${a.device_id}', '${a.code}')">AI诊断</button>
+              </div>
+            `
+            )
+            .join("");
+        }
+
+        // Packets
+        const pBody = document.getElementById("packetBody");
+        pBody.innerHTML = data.packets
+          .map(
+            (p) => `
+            <tr>
+              <td>${p.timestamp.split(" ")[1] || p.timestamp}</td>
+              <td>${p.device_id} (#${p.slave_id})</td>
+              <td class="tx-hex">${p.tx_hex}</td>
+              <td class="${p.crc_ok ? "rx-hex" : "rx-err"}">${p.rx_hex}</td>
+              <td><span class="badge ${p.crc_ok ? "badge-ok" : "badge-fault"}">${p.crc_ok ? "PASS" : "FAIL"}</span></td>
+              <td>${p.latency_ms} ms</td>
+              <td style="font-family:sans-serif; color:${p.error_msg ? "#fca5a5" : "#94a3b8"}">${p.error_msg || "正常应答"}</td>
+            </tr>
+          `
+          )
+          .join("");
+
+        // Chart for selected device
+        const hRes = await fetch(`/api/history/${selectedDeviceId}?limit=25`);
+        const hData = await hRes.json();
+        document.getElementById("chartTitle").textContent = `${selectedDeviceId} 温度清洗趋势曲线（自动剔除 -127°C / 85°C 脏值）`;
+        renderChart(hData.records || []);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function selectDevice(did) {
+      selectedDeviceId = did;
+      document.getElementById("faultTarget").value = did;
+      refresh();
+    }
+
+    refresh();
+    setInterval(refresh, 2500);
+  </script>
+</body>
+</html>
