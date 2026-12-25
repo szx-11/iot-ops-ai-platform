@@ -1,83 +1,89 @@
-# IoT Ops & AI 智能排障巡检平台（RS485 / Modbus RTU）
+# STM32 RS485 / Modbus RTU 监测与故障排查系统
 
-面向工业物联网现场实施、FAE 技术支持与软硬件联调场景的轻量级巡检与排障系统。
-配套 **STM32F103C8T6 + DS18B20 + BH1750 + OLED + TTL/USB转RS485 + W25Q32 NorFlash** 硬件套件，支持 **真机 RS485 串口轮询** 与 **3 节点仿真演示** 双模式运行。
+基于 **STM32F103C8T6** 和 **Python (FastAPI)** 搭建的软硬件联调项目。下位机通过 RS485 总线（Modbus RTU 协议）上报 DS18B20 温度与 BH1750 光照数据并在 0.96 寸 OLED 屏实时显示；上位机负责轮询抓包、CRC-16 校验、异常脏数据清洗、CSV 巡检导出以及故障排查辅助。
 
----
+## 实机运行效果
 
-## 系统架构
+### 1. 下位机硬件节点（STM32F103C8T6 + OLED + DS18B20 + BH1750 + RS485）
 
-```mermaid
-flowchart LR
-    A["STM32F103C8T6 监测终端<br/>DS18B20 / BH1750 / W25Q32 / OLED"] <-->|"RS485 差分总线<br/>Modbus RTU (0x03 / 0x06)"| B["USB 转 RS485 适配器"]
-    B <--> C["Python 采集引擎<br/>modbus_protocol + collector"]
-    C --> D["数据清洗与异常检测<br/>剔除 -127°C / 85°C / 65535 Lux"]
-    D --> E["SQLite 持久化<br/>遥测 / 原始报文 / 告警"]
-    E --> F["AI 智能故障诊断引擎<br/>四步 SOP 知识库 + LLM RAG"]
-    E --> G["Web 实时运维看板<br/>曲线 / 抓包 / 故障注入 / CSV报表"]
-    F --> G
-```
+<img src="docs/images/hardware_oled.jpg" alt="STM32 OLED 实机显示" width="380" />
+
+### 2. 上位机实时监控与 Modbus RTU 抓包（COM5 真机直连，99.8% 成功率，平均延迟 ~26.5ms）
+
+![上位机实时监控与抓包](docs/images/dashboard_live.png)
+
+### 3. 拔掉 DS18B20 信号线后的断线检测与异常告警
+
+![传感器断线告警](docs/images/fault_alarm.png)
 
 ---
 
-## 核心功能亮点
+## 主要功能
 
-1. **纯 Python Modbus RTU 协议栈（无黑盒依赖）**
-   - 完整实现 `0x03` 读保持寄存器、`0x06` 远程写控制指令与标准 **CRC-16/Modbus（多项式 `0xA001`）** 校验。
-   - Web 界面内置 **原始十六进制报文抓包窗口**，直观展示每帧 TX/RX 报文、CRC 校验状态与通信耗时。
-2. **真机 + 仿真双模无缝切换**
-   - **真机模式**：连接 `USB 转 RS485` 串口直接轮询桌面 `STM32F103C8T6`。
-   - **仿真模式**：模拟 3 台总线从站，支持一键注入 **RS485 断线超时、CRC16 干扰、供电欠压、DS18B20 开路(-127°C)、BH1750 I2C 异常、WiFi 断网 Flash 缓存积压** 6 类高频现场故障。
-3. **自动化数据清洗与标准化巡检报表**
-   - 自动识别并剔除传感器脏数据，区分“原始值”与“清洗后有效值”，支持一键导出 Excel 兼容的 UTF-8 BOM 巡检 CSV 报表。
-4. **AI 现场排障助手（RAG SOP + 外部大模型双引擎）**
-   - 结合设备实时遥测与最新 5 帧 Modbus 原始报文，按 **1.供电检查 → 2.物理接线 → 3.协议参数 → 4.外设与固件** 四步 FAE 标准给出排查清单；支持 `.env` 配置 DeepSeek / 通义千问 / OpenAI 兼容 API。
+- **下位机（STM32CubeIDE / HAL）**：
+  - 实现 Modbus RTU 从站（`0x03` 读保持寄存器、`0x06` 写寄存器控制板载 D1 指示灯），标准 `CRC-16/Modbus` 校验；
+  - DWT 微秒级延时驱动 DS18B20 单总线测温，I2C1 驱动 BH1750 光照采集；
+  - 7 针 SPI OLED 实时刷新节点温度、光照、RS485 收包计数及指示灯状态。
+- **上位机（Python / FastAPI / SQLite）**：
+  - 支持 **RS485 真机串口模式（`pyserial`）** 与 **3 节点仿真模式** 切换；
+  - 实时记录每帧 TX/RX 十六进制报文与 CRC 校验结果，自动剔除 `-127°C` / `85°C` / `65535 Lux` 等传感器脏值；
+  - 支持将清洗前后的巡检记录导出为 UTF-8 BOM CSV（Excel 打开不乱码）；
+  - 故障排查模块内置供电/接线/协议/传感器四步排查规则，配置 `.env` 后可接入 DeepSeek / 通义千问等 OpenAI 兼容接口结合原始报文辅助诊断。
 
 ---
 
-## Windows 快速启动（5 分钟跑通）
+## 快速运行
 
-### 1. 安装 Python 3.10+
-前往 [python.org](https://www.python.org/downloads/) 下载安装（安装时务必勾选 **Add python.exe to PATH**）。
+### 1. 上位机（Windows / Linux）
 
-### 2. 安装依赖并启动服务
-在项目根目录打开终端（CMD 或 PowerShell）：
+需要 Python 3.10+：
 
 ```bash
 pip install -r requirements.txt
 python -m uvicorn backend.app:app --host 127.0.0.1 --port 8000
 ```
 
-打开浏览器访问：`http://127.0.0.1:8000`
+浏览器打开 `http://127.0.0.1:8000`。插上 `USB 转 RS485`（需安装 CH340 驱动）后，在页面右上角切至「RS485 真机串口模式」并选择对应 COM 口（波特率 `9600`）即可读取真机数据。
 
-### 3. 运行自动化测试
+运行单元测试：
+
 ```bash
 python -m unittest discover -s tests -v
 ```
 
-### 4. 可选：接入大模型 API
-复制 `.env.example` 为 `.env`，填入你的 `LLM_API_KEY`（如 DeepSeek / 阿里云百炼通义千问 / OpenAI），重启服务即可自动切换为 LLM + RAG 增强诊断。
+### 2. 下位机固件与接线
+
+完整实机代码位于 [`firmware_stm32/main.c`](firmware_stm32/main.c)，引脚映射与 Modbus 寄存器定义见 [`firmware_stm32/wiring.md`](firmware_stm32/wiring.md)。
+
+---
+
+## 实机调试踩坑记录
+
+1. **STM32F103 开漏输出拔线误读 `0°C`**：`PA0` 配置为 `Output Open Drain + Pull-up` 后，STM32F103 输出模式下内部上拉不生效，拔掉带 4.7kΩ 上拉电阻的 DS18B20 模块时总线悬空在低电平，导致误判为有应答并读出 `0x0000`。在 `ds18b20_reset()` 复位结束后增加总线电平复检（未恢复高电平即判开路返回 `-127.0°C` 并置位故障标志）后解决。
+2. **热拔插 RS485 线导致串口卡死**：现场拔插 A/B 线产生的干扰易触发 USART2 的 `ORE`（过载溢出）标志，导致 HAL 串口停止接收。在轮询超时分支调用 `__HAL_UART_CLEAR_OREFLAG(&huart2)` 并采用“先等帧头 `0x01` 再收剩余 7 字节”的收帧方式后，拔线重插可在 2 秒内自动恢复通信。
+3. **对照原理图修正板载外设引脚**：该底板的 7 针 OLED 底座 `J9` 走线为 `PB8(SCL)/PB9(SDI)/PB12(DC)/PB13(CS)`，用户指示灯 D1 在 `PB4`（低电平有效），按原理图重新配置后一次点亮。
+4. **真机模式与仿真节点隔离**：切换至真机串口模式后隐藏虚拟从站并清理残留告警，避免真机联调时界面残留旧仿真数据。
 
 ---
 
 ## 目录结构
 
 ```text
-iot-ops-ai-platform/
 ├── backend/
-│   ├── app.py              # FastAPI 后端接口与服务入口
-│   ├── modbus_protocol.py  # Modbus RTU 0x03/0x06 编解码与 CRC16 校验
-│   ├── collector.py        # RS485 真机串口 / 仿真双模采集与故障注入
-│   ├── cleaner.py          # 异常值数据清洗与 CSV 巡检报表导出
-│   ├── ai_diagnoser.py     # FAE 四步排障 SOP 知识库 + OpenAI 兼容 LLM 引擎
-│   └── storage.py          # SQLite 遥测、原始报文、告警与工单持久化
+│   ├── app.py              # FastAPI 服务入口与 API 路由
+│   ├── modbus_protocol.py  # Modbus RTU 0x03/0x06 编解码与 CRC-16
+│   ├── collector.py        # 串口真机 / 仿真双模采集与故障注入
+│   ├── cleaner.py          # 传感器异常数据清洗与 CSV 报表导出
+│   ├── ai_diagnoser.py     # 四步排查规则库与可选 LLM 接口封装
+│   └── storage.py          # SQLite 数据、报文及告警存储
 ├── frontend/
-│   └── index.html          # 工业物联网运维与 AI 排障 Web 看板
+│   └── index.html          # Web 实时监控、抓包与排障页面
 ├── firmware_stm32/
-│   ├── modbus_slave.c      # STM32F103C8T6 Modbus RTU 从站核心源码
-│   └── WIRING_GUIDE.md     # 对应硬件套件引脚接线与 4 步联调手册
+│   ├── main.c              # STM32F103C8T6 实机完整代码
+│   └── wiring.md           # 引脚接线表与寄存器定义
+├── docs/images/            # 实机 OLED 与上位机运行截图
 ├── tests/
-│   └── test_core.py        # 协议、清洗、故障注入与诊断单元测试
+│   └── test_core.py        # 协议、清洗与诊断单元测试
 ├── requirements.txt
 └── .env.example
 ```
