@@ -4,21 +4,25 @@
 
 ## 实机运行效果
 
-### 1. 下位机硬件节点（STM32F103C8T6 + OLED + DS18B20 + BH1750 + RS485）
+### 1. 下位机硬件节点（STM32F103C8T6 + OLED + W25Q32 + DS18B20 + BH1750 + RS485）
 
-<img src="docs/images/hardware_oled.jpg" alt="STM32 OLED 实机显示" width="380" />
+<img src="docs/images/hardware_oled.jpg" alt="STM32 OLED 与 W25Q32 FLASH:OK 实机显示" width="380" />
 
-### 2. 上位机实时监控与 Modbus RTU 抓包（COM5 真机直连，99.8% 成功率，平均延迟 ~26.5ms）
+### 2. 实时监控总览（COM5 真机直连，平均延迟 ~26.5ms）
 
-![上位机实时监控与抓包](docs/images/dashboard_live.png)
+![实时监控总览](docs/images/dashboard_live.png)
 
-### 3. 拔掉 DS18B20 信号线后的断线检测与异常告警
+### 3. 拔掉 DS18B20 信号线与 W25Q32 离线缓存补传告警
 
-![传感器断线告警](docs/images/fault_alarm.png)
+![真机断线与缓存告警](docs/images/fault_alarm.png)
 
-### 4. 接入 DeepSeek 大模型后的 RAG 故障排查（结合实时报文与四步 SOP）
+### 4. AI 排障 Agent 实战（自动调用探测/报文工具 + RAG 检索 + DeepSeek 报文解码）
 
-<img src="docs/images/llm_diagnosis.png" alt="DeepSeek 大模型故障诊断" width="520" />
+![AI 排障 Agent 实战](docs/images/llm_diagnosis.png)
+
+### 5. RS485 Modbus RTU 原始报文抓包台
+
+![RS485 报文抓包台](docs/images/packet_sniffer.png)
 
 ---
 
