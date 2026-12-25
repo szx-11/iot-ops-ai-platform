@@ -11,6 +11,7 @@
 | USB 转 RS485 | RS485 总线 | `A+ / B-` | 接 TTL转RS485 `A+ / B-` | CH340 驱动，Windows 设备管理器确认 COM 口 |
 | DS18B20 | 1-Wire | `VCC / GND / DQ` | `3.3V / GND / PA0` | `PA0` 设为 `Output Open Drain + Pull-up` |
 | BH1750 | I2C1 (`0x23`) | `VCC / GND / SCL / SDA` | `3.3V / GND / PB6 / PB7` | `ADDR` 接地或悬空 |
+| W25Q32 NorFlash | SPI1 | `VCC / GND / CLK / DO / DI / CS` | `3.3V / GND / PA5 / PA6 / PA7 / PB0` | 开机校验 JEDEC ID，断线写入第 0 扇区 (`0x000000`) |
 | 0.96 寸 OLED | 7 针 SPI（板载 J9） | `SCL / SDI / DC / CS` | `PB8 / PB9 / PB12 / PB13` | 直接插主板底座，`RESET` 接主板复位 |
 | 板载指示灯 D1 | GPIO | 阴极 | `PB4` | 低电平点亮，响应 Modbus `0x06` 写寄存器 |
 

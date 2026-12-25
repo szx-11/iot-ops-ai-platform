@@ -1,5 +1,5 @@
 """
-FastAPI 后端服务入口：物联网终端 RS485/Modbus 巡检与 AI 智能故障诊断平台
+FastAPI 后端服务入口：物联网终端 RS485/Modbus 巡检与 AI 排障 Agent 平台
 运行方式：python3 -m uvicorn backend.app:app --host 0.0.0.0 --port 8000
 """
 
@@ -13,7 +13,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel
 
-from backend.ai_diagnoser import diagnose_device
+from backend.ai_diagnoser import diagnose_device, generate_incident_report, run_agent_turn
 from backend.cleaner import export_inspection_csv
 from backend.collector import DeviceCollector
 from backend.storage import Storage
@@ -28,7 +28,6 @@ collector = DeviceCollector(storage)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # 启动时先采一轮初始样本，避免首屏空白
     collector.poll_once()
     collector.start()
     yield
@@ -36,15 +35,15 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="IoT Ops & AI Fault Diagnosis Platform",
-    description="物联网 RS485/Modbus 自动巡检、数据清洗与 AI 智能排障平台",
-    version="1.0.0",
+    title="IoT RS485/Modbus Monitor & Troubleshooting Agent",
+    description="物联网 RS485/Modbus 自动巡检、数据清洗与 AI Agent 现场排障平台",
+    version="2.0.0",
     lifespan=lifespan,
 )
 
 
 class ModeConfigRequest(BaseModel):
-    mode: str  # "sim" | "serial"
+    mode: str
     serial_port: str = ""
     baudrate: int = 9600
 
@@ -63,6 +62,20 @@ class DiagnoseRequest(BaseModel):
     device_id: str
     alarm_code: str = ""
     question: str = ""
+
+
+class AgentChatRequest(BaseModel):
+    device_id: str
+    message: str = ""
+    alarm_code: str = ""
+    force_probe: bool = False
+
+
+class KbDocRequest(BaseModel):
+    code: str = "CUSTOM_SOP"
+    title: str
+    tags: str
+    content: str
 
 
 @app.get("/")
@@ -135,6 +148,69 @@ def run_ai_diagnosis(req: DiagnoseRequest):
     engine, result = diagnose_device(snap, pkts, alarm_code=req.alarm_code, question=req.question)
     saved = storage.save_diagnosis(req.device_id, req.alarm_code or result.get("matched_sop", ""), engine, result)
     return {"ok": True, "diagnosis": saved}
+
+
+# ===== IoT 排障 Agent 多轮对话 / 知识库 / 工单导出 =====
+@app.get("/api/agent/history/{device_id}")
+def get_agent_history(device_id: str, limit: int = 30):
+    if device_id not in collector.devices:
+        raise HTTPException(status_code=404, detail=f"未知设备: {device_id}")
+    return {"device_id": device_id, "messages": storage.get_chat_history(device_id, limit=limit)}
+
+
+@app.post("/api/agent/chat")
+def agent_chat(req: AgentChatRequest):
+    if req.device_id not in collector.devices:
+        raise HTTPException(status_code=404, detail=f"未知设备: {req.device_id}")
+    reply = run_agent_turn(
+        device_id=req.device_id,
+        user_message=req.message,
+        collector=collector,
+        storage=storage,
+        alarm_code=req.alarm_code,
+        force_probe=req.force_probe,
+    )
+    return {"ok": True, "reply": reply, "messages": storage.get_chat_history(req.device_id, limit=30)}
+
+
+@app.post("/api/agent/clear/{device_id}")
+def clear_agent_chat(device_id: str):
+    storage.clear_chat_history(device_id)
+    return {"ok": True}
+
+
+@app.get("/api/agent/report/{device_id}")
+def download_incident_report(device_id: str):
+    if device_id not in collector.devices:
+        raise HTTPException(status_code=404, detail=f"未知设备: {device_id}")
+    snap = collector.get_device_snapshot(device_id)
+    pkts = [p for p in storage.get_recent_packets(limit=30) if p["device_id"] == device_id][:5]
+    chat = storage.get_chat_history(device_id, limit=20)
+    md = generate_incident_report(snap, pkts, chat)
+    return PlainTextResponse(
+        content=md,
+        media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="incident_report_{device_id}.md"'},
+    )
+
+
+@app.get("/api/kb")
+def list_kb():
+    return {"docs": storage.list_kb_docs()}
+
+
+@app.post("/api/kb")
+def create_kb_doc(req: KbDocRequest):
+    if not req.title.strip() or not req.content.strip():
+        raise HTTPException(status_code=400, detail="标题和排查内容不能为空")
+    doc = storage.add_kb_doc(req.code, req.title, req.tags, req.content)
+    return {"ok": True, "doc": doc}
+
+
+@app.delete("/api/kb/{doc_id}")
+def remove_kb_doc(doc_id: int):
+    storage.delete_kb_doc(doc_id)
+    return {"ok": True}
 
 
 @app.get("/api/export/csv")

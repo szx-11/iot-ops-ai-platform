@@ -112,6 +112,39 @@ class TestCleanerAndDiagnosis(unittest.TestCase):
             self.assertEqual(diag["matched_sop"], "CRC_ERROR")
             self.assertEqual(len(diag["four_step_checklist"]), 4)
 
+    def test_agent_tools_kb_rag_and_report(self):
+        from backend.ai_diagnoser import generate_incident_report, retrieve_kb_docs, run_agent_turn
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            storage = Storage(os.path.join(tmpdir, "agent_test.db"))
+            collector = DeviceCollector(storage)
+            collector.poll_once()
+
+            # 测试自定义知识库写入与 RAG 召回
+            added = storage.add_kb_doc("CUSTOM_485", "水泵变频器干扰排查", "变频器,干扰,RS485", "加装屏蔽线并单端接地")
+            self.assertIsNotNone(added["id"])
+            hits = retrieve_kb_docs(storage.list_kb_docs(), query="现场变频器干扰怎么处理", alarm_codes=[])
+            self.assertTrue(any(h["code"] == "CUSTOM_485" for h in hits))
+
+            # 测试 Agent 工具调用（主动探测 + 闪灯验证 + 报文检查）
+            reply = run_agent_turn(
+                device_id="STM32-01",
+                user_message="帮我主动探测一次通信并开灯验证",
+                collector=collector,
+                storage=storage,
+                force_probe=True,
+            )
+            tools_called = [t["tool"] for t in reply["tool_trace"]]
+            self.assertIn("probe_device_now", tools_called)
+            self.assertIn("control_board_led", tools_called)
+            self.assertIn("inspect_modbus_packets", tools_called)
+
+            # 测试 Markdown 工单导出
+            snap = collector.get_device_snapshot("STM32-01")
+            md = generate_incident_report(snap, storage.get_recent_packets(limit=5), storage.get_chat_history("STM32-01"))
+            self.assertIn("物联网终端现场排障工单报告", md)
+            self.assertIn("STM32-01", md)
+
 
 if __name__ == "__main__":
     unittest.main()

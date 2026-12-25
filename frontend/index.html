@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>IoT Ops &amp; AI 智能排障巡检平台 (RS485 / Modbus RTU)</title>
+  <title>IoT RS485/Modbus 监测与 AI 排障 Agent 平台</title>
   <style>
     :root {
       --bg: #0b1120;
@@ -27,30 +27,17 @@
       min-height: 100vh;
     }
     header {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      padding: 14px 22px;
-      background: var(--panel);
-      border-bottom: 1px solid var(--border);
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+      padding: 14px 22px; background: var(--panel); border-bottom: 1px solid var(--border);
     }
     .brand { display: flex; align-items: center; gap: 12px; }
-    .brand-dot {
-      width: 11px; height: 11px; border-radius: 50%;
-      background: var(--ok); box-shadow: 0 0 10px var(--ok);
-    }
+    .brand-dot { width: 11px; height: 11px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 10px var(--ok); }
     .brand h1 { font-size: 17px; font-weight: 600; letter-spacing: 0.3px; }
     .brand span { font-size: 12px; color: var(--muted); display: block; }
     .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-    select, input, button {
-      background: var(--panel-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 6px 10px;
-      font-size: 12px;
+    select, input, textarea, button {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 6px; padding: 6px 10px; font-size: 12px; font-family: inherit;
     }
     button { cursor: pointer; transition: 0.15s; font-weight: 500; }
     button:hover { border-color: var(--accent); color: #fff; }
@@ -60,62 +47,45 @@
     .btn-danger:hover { background: rgba(239, 68, 68, 0.3); }
     .btn-ok { background: rgba(34, 197, 94, 0.15); border-color: #22c55e; color: #86efac; }
     .btn-ok:hover { background: rgba(34, 197, 94, 0.3); }
+    .btn-sm { padding: 4px 8px; font-size: 11px; }
 
-    main { max-width: 1440px; margin: 0 auto; padding: 18px 20px 32px; display: flex; flex-direction: column; gap: 16px; }
+    main { max-width: 1460px; margin: 0 auto; padding: 18px 20px 32px; display: flex; flex-direction: column; gap: 16px; }
 
-    /* KPI Strip */
     .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
-    .kpi {
-      background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px;
-      display: flex; flex-direction: column; gap: 4px;
-    }
+    .kpi { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
     .kpi-label { font-size: 12px; color: var(--muted); }
     .kpi-val { font-size: 24px; font-weight: 700; font-family: var(--mono); }
     .kpi-sub { font-size: 11px; color: var(--muted); }
 
-    /* Layout Rows */
-    .grid-2 { display: grid; grid-template-columns: 1.35fr 1fr; gap: 16px; }
-    @media (max-width: 1024px) { .grid-2 { grid-template-columns: 1fr; } }
+    .grid-2 { display: grid; grid-template-columns: 1.2fr 1.1fr; gap: 16px; }
+    @media (max-width: 1080px) { .grid-2 { grid-template-columns: 1fr; } }
 
-    .card {
-      background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
-      display: flex; flex-direction: column; overflow: hidden;
-    }
-    .card-header {
-      padding: 12px 16px; border-bottom: 1px solid var(--border);
-      display: flex; justify-content: space-between; align-items: center; gap: 8px;
-    }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; display: flex; flex-direction: column; overflow: hidden; }
+    .card-header { padding: 11px 16px; border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
     .card-title { font-size: 14px; font-weight: 600; }
     .card-body { padding: 14px 16px; }
 
-    /* Device Cards */
-    .devices-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; }
-    .dev-card {
-      background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 12px;
-      display: flex; flex-direction: column; gap: 10px; transition: 0.15s;
-    }
+    .devices-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+    .dev-card { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 10px; transition: 0.15s; cursor: pointer; }
     .dev-card.selected { border-color: var(--accent); box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35); }
     .dev-card.fault { border-color: var(--danger); }
     .dev-card.warn { border-color: var(--warn); }
     .dev-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
     .dev-name { font-size: 13px; font-weight: 600; }
     .dev-loc { font-size: 11px; color: var(--muted); }
-    .badge {
-      font-size: 11px; padding: 2px 7px; border-radius: 999px; font-weight: 600; white-space: nowrap;
-    }
+    .badge { font-size: 11px; padding: 2px 7px; border-radius: 999px; font-weight: 600; white-space: nowrap; }
     .badge-ok { background: rgba(34, 197, 94, 0.15); color: #4ade80; }
     .badge-warn { background: rgba(245, 158, 11, 0.18); color: #fbbf24; }
     .badge-fault { background: rgba(239, 68, 68, 0.2); color: #f87171; }
+    .badge-info { background: rgba(56, 189, 248, 0.15); color: #7dd3fc; }
 
     .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-family: var(--mono); }
     .metric { background: rgba(11, 17, 32, 0.65); padding: 7px 9px; border-radius: 6px; }
     .metric label { display: block; font-size: 10px; color: var(--muted); font-family: sans-serif; }
     .metric strong { font-size: 14px; }
-
     .dev-actions { display: flex; flex-wrap: wrap; gap: 6px; }
     .dev-actions button { flex: 1; padding: 5px 8px; font-size: 11px; }
 
-    /* Fault Injection Bar */
     .fault-bar {
       display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
       padding: 10px 14px; background: rgba(239, 68, 68, 0.06);
@@ -123,47 +93,59 @@
     }
     .fault-bar span { font-size: 12px; color: #fca5a5; font-weight: 600; margin-right: 4px; }
 
-    /* Packet Monitor */
     .pkt-table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 11.5px; }
     .pkt-table th, .pkt-table td { padding: 7px 8px; border-bottom: 1px solid var(--border); text-align: left; }
     .pkt-table th { color: var(--muted); font-family: sans-serif; font-weight: 500; }
-    .pkt-scroll { max-height: 280px; overflow-y: auto; }
+    .pkt-scroll { max-height: 260px; overflow-y: auto; }
     .tx-hex { color: #38bdf8; }
     .rx-hex { color: #4ade80; }
     .rx-err { color: #f87171; }
 
-    /* Alarms & AI Diagnosis */
-    .alarm-list { display: flex; flex-direction: column; gap: 8px; max-height: 220px; overflow-y: auto; }
-    .alarm-item {
-      background: var(--panel-2); border-left: 3px solid var(--danger); border-radius: 6px; padding: 9px 11px;
-      display: flex; justify-content: space-between; align-items: center; gap: 10px;
-    }
+    .alarm-list { display: flex; flex-direction: column; gap: 8px; max-height: 165px; overflow-y: auto; }
+    .alarm-item { background: var(--panel-2); border-left: 3px solid var(--danger); border-radius: 6px; padding: 8px 10px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
     .alarm-item.WARNING { border-left-color: var(--warn); }
     .alarm-msg { font-size: 12px; }
     .alarm-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
 
-    .diag-box {
-      background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 13px;
-      display: flex; flex-direction: column; gap: 10px;
-    }
-    .diag-title { font-size: 14px; font-weight: 600; color: var(--accent); }
-    .diag-engine { font-size: 11px; color: var(--muted); }
-    .sop-list { display: flex; flex-direction: column; gap: 7px; }
-    .sop-step {
-      background: rgba(11, 17, 32, 0.7); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px;
-      font-size: 12px;
-    }
-    .sop-step strong { color: #7dd3fc; display: block; margin-bottom: 2px; }
-    .ask-row { display: flex; gap: 8px; margin-top: 4px; }
-    .ask-row input { flex: 1; }
+    /* Agent Chat UI */
+    .quick-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .pill { background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.35); color: #7dd3fc; border-radius: 999px; padding: 4px 10px; font-size: 11px; }
+    .pill:hover { background: rgba(56, 189, 248, 0.22); }
 
-    /* Chart */
+    .chat-stream {
+      display: flex; flex-direction: column; gap: 10px;
+      height: 360px; overflow-y: auto; padding: 10px;
+      background: rgba(11, 17, 32, 0.65); border: 1px solid var(--border); border-radius: 8px;
+    }
+    .msg { max-width: 96%; border-radius: 8px; padding: 10px 12px; font-size: 12.5px; line-height: 1.55; }
+    .msg.user { align-self: flex-end; background: #0369a1; color: #f8fafc; }
+    .msg.assistant { align-self: flex-start; width: 100%; background: var(--panel-2); border: 1px solid var(--border); }
+    .msg-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 10.5px; color: var(--muted); margin-bottom: 6px; }
+    .msg.user .msg-head { color: #bae6fd; }
+
+    .trace-box { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; padding: 7px 9px; background: rgba(11, 17, 32, 0.65); border-left: 2px solid var(--accent); border-radius: 5px; font-size: 11px; }
+    .trace-item { font-family: var(--mono); color: #cbd5e1; word-break: break-all; }
+    .trace-tag { display: inline-block; padding: 1px 5px; border-radius: 4px; font-size: 10px; margin-right: 5px; font-weight: 600; }
+    .trace-OK { background: rgba(34, 197, 94, 0.2); color: #4ade80; }
+    .trace-WARN { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
+    .trace-FAIL { background: rgba(239, 68, 68, 0.2); color: #f87171; }
+    .kb-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+
+    .ask-row { display: flex; gap: 8px; margin-top: 10px; }
+    .ask-row input { flex: 1; padding: 8px 10px; }
+
     .chart-wrap { width: 100%; height: 170px; background: rgba(11, 17, 32, 0.55); border-radius: 8px; padding: 8px; }
     svg { width: 100%; height: 100%; display: block; }
-    .toast {
-      position: fixed; bottom: 18px; right: 18px; background: #1e293b; border: 1px solid var(--accent);
-      padding: 10px 14px; border-radius: 8px; font-size: 12px; display: none; z-index: 99;
-    }
+
+    /* KB Modal */
+    .modal-mask { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.65); display: none; align-items: center; justify-content: center; z-index: 100; padding: 16px; }
+    .modal { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; width: 100%; max-width: 720px; max-height: 85vh; display: flex; flex-direction: column; overflow: hidden; }
+    .modal-body { padding: 14px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+    .kb-item { background: var(--panel-2); border: 1px solid var(--border); border-radius: 7px; padding: 10px 12px; font-size: 12px; }
+    .kb-form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+    .kb-form textarea { grid-column: 1 / -1; min-height: 68px; resize: vertical; }
+
+    .toast { position: fixed; bottom: 18px; right: 18px; background: #1e293b; border: 1px solid var(--accent); padding: 10px 14px; border-radius: 8px; font-size: 12px; display: none; z-index: 120; }
   </style>
 </head>
 <body>
@@ -171,8 +153,8 @@
     <div class="brand">
       <div class="brand-dot" id="runDot"></div>
       <div>
-        <h1>物联网终端 RS485/Modbus 巡检与 AI 智能排障平台</h1>
-        <span>STM32F103C8T6 + DS18B20 + BH1750 + W25Q32 + RS485 Modbus RTU</span>
+        <h1>STM32 RS485/Modbus 监测与 AI 排障 Agent 平台</h1>
+        <span>DS18B20 + BH1750 + W25Q32 + OLED · 实时抓包 / 工具调用 Agent / 可扩展 RAG 知识库</span>
       </div>
     </div>
     <div class="toolbar">
@@ -186,12 +168,11 @@
         <option value="115200">115200 bps</option>
       </select>
       <button class="btn-primary" onclick="applyMode()">应用模式</button>
-      <button onclick="exportCsv()">导出清洗巡检 CSV</button>
+      <button onclick="exportCsv()">导出清洗 CSV</button>
     </div>
   </header>
 
   <main>
-    <!-- KPI 栏 -->
     <section class="kpi-grid">
       <div class="kpi">
         <span class="kpi-label">在线终端数</span>
@@ -206,7 +187,7 @@
       <div class="kpi">
         <span class="kpi-label">当前活跃告警</span>
         <span class="kpi-val" id="kpiAlarms" style="color:var(--ok)">0</span>
-        <span class="kpi-sub">自动关联 FAE 排障 SOP</span>
+        <span class="kpi-sub">支持 Agent 联动工具排查</span>
       </div>
       <div class="kpi">
         <span class="kpi-label">已清洗异常脏数据</span>
@@ -215,29 +196,28 @@
       </div>
     </section>
 
-    <!-- 故障注入实操演示区 -->
-    <section class="fault-bar">
-      <span>现场故障模拟（用于测试告警与 AI 排障）：</span>
+    <section class="fault-bar" id="faultBar">
+      <span>仿真故障演练：</span>
       <select id="faultTarget">
         <option value="STM32-01">1号温室终端 (Slave 1)</option>
         <option value="STM32-02">2号墒情终端 (Slave 2)</option>
         <option value="STM32-03">3号泵房网关 (Slave 3)</option>
       </select>
-      <button class="btn-danger" onclick="injectFault('RS485_TIMEOUT')">断开 RS485 线 (超时)</button>
-      <button class="btn-danger" onclick="injectFault('CRC_ERROR')">注入 CRC16 干扰错误</button>
-      <button class="btn-danger" onclick="injectFault('UNDERVOLTAGE')">模拟供电欠压 (&lt;3.0V)</button>
-      <button class="btn-danger" onclick="injectFault('DS18B20_OPEN')">DS18B20 断线 (-127°C)</button>
+      <button class="btn-danger" onclick="injectFault('RS485_TIMEOUT')">断开 RS485 线</button>
+      <button class="btn-danger" onclick="injectFault('CRC_ERROR')">注入 CRC16 错误</button>
+      <button class="btn-danger" onclick="injectFault('UNDERVOLTAGE')">供电欠压 (&lt;3.0V)</button>
+      <button class="btn-danger" onclick="injectFault('DS18B20_OPEN')">DS18B20 断线</button>
       <button class="btn-danger" onclick="injectFault('BH1750_ERR')">BH1750 I2C 故障</button>
-      <button class="btn-danger" onclick="injectFault('WIFI_OFFLINE')">WiFi 断网 / Flash 积压</button>
-      <button class="btn-ok" onclick="clearAllFaults()">一键恢复全部正常</button>
+      <button class="btn-danger" onclick="injectFault('WIFI_OFFLINE')">W25Q32 缓存积压</button>
+      <button class="btn-ok" onclick="clearAllFaults()">一键恢复</button>
     </section>
 
-    <!-- 第一行：设备终端状态 + AI 排障助手 -->
     <section class="grid-2">
+      <!-- 左列：设备 + 清洗曲线 + 告警 -->
       <div style="display:flex; flex-direction:column; gap:16px;">
         <div class="card">
           <div class="card-header">
-            <span class="card-title">实时终端监测列表（点击设备查看趋势曲线）</span>
+            <span class="card-title">实时终端监测（点击切换当前诊断设备）</span>
             <span style="font-size:11px; color:var(--muted)" id="lastSync">同步中...</span>
           </div>
           <div class="card-body">
@@ -247,8 +227,8 @@
 
         <div class="card">
           <div class="card-header">
-            <span class="card-title" id="chartTitle">温度清洗曲线趋势（已剔除脏数据）</span>
-            <span style="font-size:11px; color:var(--muted)">蓝色：清洗后有效温度 (°C)</span>
+            <span class="card-title" id="chartTitle">温度清洗趋势曲线</span>
+            <span style="font-size:11px; color:var(--muted)">已剔除 -127°C / 85°C 脏值</span>
           </div>
           <div class="card-body">
             <div class="chart-wrap">
@@ -256,14 +236,11 @@
             </div>
           </div>
         </div>
-      </div>
 
-      <!-- 右侧：实时告警 + AI 智能诊断 -->
-      <div style="display:flex; flex-direction:column; gap:16px;">
         <div class="card">
           <div class="card-header">
             <span class="card-title">实时异常告警队列</span>
-            <span style="font-size:11px; color:var(--muted)">点击“AI诊断”生成四步排查 SOP</span>
+            <span style="font-size:11px; color:var(--muted)">点击“Agent 排查”自动调工具诊断</span>
           </div>
           <div class="card-body">
             <div class="alarm-list" id="alarmList">
@@ -271,31 +248,43 @@
             </div>
           </div>
         </div>
+      </div>
 
-        <div class="card" style="flex:1;">
-          <div class="card-header">
-            <span class="card-title">AI 现场排障助手（供电 → 接线 → 协议 → 传感器）</span>
+      <!-- 右列：升级版多轮 IoT 排障 Agent -->
+      <div class="card" style="height:100%;">
+        <div class="card-header">
+          <div>
+            <span class="card-title">AI 现场排障 Agent</span>
+            <span style="font-size:11px; color:var(--muted); margin-left:6px;" id="agentTargetLabel">当前设备：STM32-01</span>
           </div>
-          <div class="card-body" style="display:flex; flex-direction:column; gap:10px;">
-            <div class="ask-row">
-              <input id="diagInput" placeholder="输入现场问题，如：RS485 收到乱码 CRC 错误怎么排查？" />
-              <button class="btn-primary" onclick="askCustomDiagnosis()">诊断</button>
-            </div>
-            <div class="diag-box" id="diagBox">
-              <div style="font-size:12px; color:var(--muted);">
-                点击上方任一设备/告警的 <strong>“AI诊断”</strong>，或在输入框提问，系统将结合最新 RS485 原始报文自动输出 FAE 标准四步排查清单。
-              </div>
-            </div>
+          <div style="display:flex; gap:6px;">
+            <button class="btn-sm" onclick="openKbModal()">知识库 (RAG)</button>
+            <button class="btn-sm" onclick="exportReport()">导出工单</button>
+            <button class="btn-sm" onclick="clearChat()">清空对话</button>
+          </div>
+        </div>
+        <div class="card-body" style="display:flex; flex-direction:column; flex:1;">
+          <div class="quick-pills">
+            <button class="pill" onclick="sendAgent('请对当前设备做一次全面体检，分析近10帧报文与传感器数据质量', true)">全面体检</button>
+            <button class="pill" onclick="sendAgent('帮我主动探测一次 RS485 总线通信，确认设备是否在线恢复', true)">主动探测 RS485</button>
+            <button class="pill" onclick="sendAgent('帮我下发 0x06 指令切换板载 D1 指示灯，验证下行控制链路')">闪灯验证通信</button>
+            <button class="pill" onclick="sendAgent('检查 W25Q32 NorFlash 离线缓存状态，并说明断线补传排查要点')">查 W25Q32 缓存</button>
+          </div>
+
+          <div class="chat-stream" id="chatStream"></div>
+
+          <div class="ask-row">
+            <input id="chatInput" placeholder="支持多轮追问，例如：我刚测了3.3V正常，下一步查哪里？" onkeydown="if(event.key==='Enter') sendInputChat()" />
+            <button class="btn-primary" id="sendBtn" onclick="sendInputChat()">发送</button>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- 底部：原始 Modbus RTU 十六进制抓包窗口 -->
     <section class="card">
       <div class="card-header">
         <span class="card-title">RS485 Modbus RTU 原始报文抓包监视器（0x03 读寄存器 / 0x06 写控制）</span>
-        <span style="font-size:11px; color:var(--muted)">实时展示 Hex 帧与 CRC16 校验结果</span>
+        <span style="font-size:11px; color:var(--muted)">实时 Hex 帧与 CRC-16 校验</span>
       </div>
       <div class="card-body pkt-scroll">
         <table class="pkt-table">
@@ -316,16 +305,52 @@
     </section>
   </main>
 
+  <!-- RAG 知识库管理弹窗 -->
+  <div class="modal-mask" id="kbModal" onclick="if(event.target===this) closeKbModal()">
+    <div class="modal">
+      <div class="card-header">
+        <span class="card-title">本地排障知识库（RAG 检索源）</span>
+        <button class="btn-sm" onclick="closeKbModal()">关闭</button>
+      </div>
+      <div class="modal-body">
+        <div class="kb-form">
+          <input id="kbTitle" placeholder="条目名称，如：现场485总线共地干扰处理" />
+          <input id="kbTags" placeholder="检索关键词（逗号分隔），如：RS485,干扰,共地" />
+          <textarea id="kbContent" placeholder="输入现场排查步骤或维修笔记，保存后 Agent 诊断时将自动检索命中..."></textarea>
+          <div style="grid-column:1 / -1; display:flex; justify-content:flex-end;">
+            <button class="btn-primary" onclick="addKbDoc()">添加到知识库</button>
+          </div>
+        </div>
+        <div id="kbList" style="display:flex; flex-direction:column; gap:8px;"></div>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast"></div>
 
   <script>
     let selectedDeviceId = "STM32-01";
+    let agentBusy = false;
 
     function showToast(msg) {
       const t = document.getElementById("toast");
       t.textContent = msg;
       t.style.display = "block";
-      setTimeout(() => (t.style.display = "none"), 2800);
+      setTimeout(() => (t.style.display = "none"), 2600);
+    }
+
+    function escapeHtml(s) {
+      return String(s || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    function renderSimpleMd(text) {
+      return escapeHtml(text)
+        .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+        .replace(/`([^`]+)`/g, '<code style="background:rgba(0,0,0,0.35);padding:1px 4px;border-radius:3px;font-family:var(--mono);color:#7dd3fc;">$1</code>')
+        .replace(/\n/g, "<br/>");
     }
 
     document.getElementById("modeSelect").addEventListener("change", (e) => {
@@ -345,11 +370,13 @@
       });
       const data = await res.json();
       if (!res.ok) {
-        showToast("切换失败: " + (data.detail || "请检查串口连接"));
+        showToast("切换失败: " + (data.detail || "请检查串口"));
         return;
       }
-      showToast(mode === "serial" ? `已切换至真机串口 ${serial_port}` : "已切换至仿真模式");
+      if (mode === "serial") selectedDeviceId = "STM32-01";
+      showToast(mode === "serial" ? `已切至真机串口 ${serial_port}` : "已切至仿真模式");
       refresh();
+      loadChatHistory();
     }
 
     async function injectFault(faultType) {
@@ -363,13 +390,13 @@
       if (res.ok) {
         showToast(`已向 ${device_id} 注入故障: ${faultType}`);
         await refresh();
-        runDiagnosis(device_id, "");
+        sendAgent(`设备刚触发故障 ${faultType}，请检查报文并给出排查方案`, false, faultType);
       }
     }
 
     async function clearAllFaults() {
       await fetch("/api/fault/clear", { method: "POST" });
-      showToast("所有终端故障已清除，恢复正常运行");
+      showToast("所有终端故障已清除");
       refresh();
     }
 
@@ -380,61 +407,166 @@
         body: JSON.stringify({ device_id: deviceId, turn_on: turnOn }),
       });
       if (res.ok) {
-        showToast(`已发送 Modbus 0x06 指令：${deviceId} 执行机构${turnOn ? "启动" : "停止"}`);
+        showToast(`已发送 Modbus 0x06：${deviceId} D1灯/执行机构${turnOn ? "开启" : "关闭"}`);
         refresh();
       }
     }
 
-    async function runDiagnosis(deviceId, alarmCode = "", question = "") {
-      const box = document.getElementById("diagBox");
-      box.innerHTML = `<div style="font-size:12px; color:var(--accent);">正在结合最新 RS485 报文与 SOP 知识库生成诊断报告...</div>`;
-      const res = await fetch("/api/diagnose", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ device_id: deviceId, alarm_code: alarmCode, question }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        box.innerHTML = `<div style="color:var(--danger);font-size:12px;">诊断失败：${data.detail}</div>`;
+    function renderChatMessages(messages) {
+      const box = document.getElementById("chatStream");
+      document.getElementById("agentTargetLabel").textContent = `当前设备：${selectedDeviceId}`;
+      if (!messages || !messages.length) {
+        box.innerHTML = `
+          <div style="font-size:12px; color:var(--muted); padding:10px; line-height:1.7;">
+            👋 <strong>IoT 排障 Agent 已就绪</strong>（支持多轮追问 + 自动调用硬件/日志工具 + 本地 RAG 知识库检索）。<br/>
+            点击上方快捷按钮（如 <strong>「全面体检」</strong>、<strong>「主动探测 RS485」</strong>、<strong>「闪灯验证通信」</strong>）或在下方直接输入现场问题即可开始排查。
+          </div>`;
         return;
       }
-      const d = data.diagnosis;
-      const r = d.result;
-      const stepsHtml = (r.four_step_checklist || [])
-        .map((s) => `<div class="sop-step"><strong>${s.layer}</strong>${s.action}</div>`)
-        .join("");
-      const evidence = r.context_evidence
-        ? `<div style="font-size:11px; color:var(--muted); font-family:var(--mono); background:rgba(0,0,0,0.25); padding:6px 8px; border-radius:5px;">
-             设备: ${r.context_evidence.device} | TX: ${r.context_evidence.latest_tx} | RX: ${r.context_evidence.latest_rx}
-           </div>`
-        : "";
-      box.innerHTML = `
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-          <div class="diag-title">${r.title || "诊断结果"}</div>
-          <span class="badge ${r.severity && r.severity.includes('高') ? 'badge-fault' : 'badge-warn'}">${r.severity || '巡检'}</span>
-        </div>
-        <div class="diag-engine">诊断引擎: ${d.engine} | 时间: ${d.timestamp}</div>
-        ${evidence}
-        <div style="font-size:12px;"><strong>根因分析：</strong>${r.root_cause || ""}</div>
-        <div class="sop-list">${stepsHtml}</div>
-        <div style="font-size:11.5px; color:#86efac;"><strong>预防与优化建议：</strong>${r.preventive_tip || ""}（预计处理时长：${r.expected_fix_time || "10分钟"}）</div>
-      `;
+      box.innerHTML = messages.map((m) => {
+        if (m.role === "user") {
+          return `
+            <div class="msg user">
+              <div class="msg-head"><span>工程师</span><span>${m.timestamp.split(" ")[1] || m.timestamp}</span></div>
+              <div>${escapeHtml(m.content)}</div>
+            </div>`;
+        }
+        const traceHtml = (m.tool_trace && m.tool_trace.length)
+          ? `<div class="trace-box">
+               <div style="color:var(--accent); font-weight:600; margin-bottom:2px;">Agent 工具调用轨迹</div>
+               ${m.tool_trace.map((t) => `<div class="trace-item"><span class="trace-tag trace-${t.status}">${t.tool}</span>${escapeHtml(t.summary)}</div>`).join("")}
+             </div>`
+          : "";
+        const kbHtml = (m.kb_refs && m.kb_refs.length)
+          ? `<div class="kb-chips">
+               ${m.kb_refs.map((k) => `<span class="badge badge-info">RAG命中: ${escapeHtml(k.title)} (${k.score})</span>`).join("")}
+             </div>`
+          : "";
+        return `
+          <div class="msg assistant">
+            <div class="msg-head"><span>${escapeHtml(m.engine || "IoT Agent")}</span><span>${m.timestamp.split(" ")[1] || m.timestamp}</span></div>
+            ${traceHtml}
+            ${kbHtml}
+            <div>${renderSimpleMd(m.content)}</div>
+          </div>`;
+      }).join("");
+      box.scrollTop = box.scrollHeight;
     }
 
-    function askCustomDiagnosis() {
-      const q = document.getElementById("diagInput").value.trim();
-      runDiagnosis(selectedDeviceId, "", q);
+    async function loadChatHistory() {
+      try {
+        const res = await fetch(`/api/agent/history/${selectedDeviceId}`);
+        if (res.ok) {
+          const data = await res.json();
+          renderChatMessages(data.messages || []);
+        }
+      } catch (e) {}
+    }
+
+    async function sendAgent(message, forceProbe = false, alarmCode = "") {
+      if (agentBusy) return;
+      agentBusy = true;
+      const btn = document.getElementById("sendBtn");
+      btn.disabled = true;
+      btn.textContent = "排查中...";
+      const box = document.getElementById("chatStream");
+      box.insertAdjacentHTML("beforeend", `<div class="msg assistant" id="thinkingRow" style="color:var(--accent);">正在调用后端工具检测设备报文并检索知识库...</div>`);
+      box.scrollTop = box.scrollHeight;
+
+      try {
+        const res = await fetch("/api/agent/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ device_id: selectedDeviceId, message, alarm_code: alarmCode, force_probe: forceProbe }),
+        });
+        const data = await res.json();
+        if (res.ok) {
+          renderChatMessages(data.messages || []);
+          refresh();
+        } else {
+          showToast("排查失败: " + (data.detail || "未知错误"));
+          document.getElementById("thinkingRow")?.remove();
+        }
+      } finally {
+        agentBusy = false;
+        btn.disabled = false;
+        btn.textContent = "发送";
+      }
+    }
+
+    function sendInputChat() {
+      const inp = document.getElementById("chatInput");
+      const text = inp.value.trim();
+      if (!text) return;
+      inp.value = "";
+      sendAgent(text, false, "");
+    }
+
+    async function clearChat() {
+      await fetch(`/api/agent/clear/${selectedDeviceId}`, { method: "POST" });
+      renderChatMessages([]);
+      showToast("已清空当前设备排障对话");
+    }
+
+    function exportReport() {
+      window.location.href = `/api/agent/report/${selectedDeviceId}`;
     }
 
     function exportCsv() {
       window.location.href = "/api/export/csv";
     }
 
+    /* RAG 知识库弹窗 */
+    async function openKbModal() {
+      document.getElementById("kbModal").style.display = "flex";
+      const res = await fetch("/api/kb");
+      const data = await res.json();
+      const list = document.getElementById("kbList");
+      list.innerHTML = (data.docs || []).map((d) => `
+        <div class="kb-item">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
+            <strong>[${escapeHtml(d.code)}] ${escapeHtml(d.title)}</strong>
+            <button class="btn-sm btn-danger" onclick="deleteKbDoc(${d.id})">删除</button>
+          </div>
+          <div style="font-size:11px; color:var(--accent); margin-bottom:4px;">关键词：${escapeHtml(d.tags)}</div>
+          <div style="color:var(--muted);">${escapeHtml(d.content)}</div>
+        </div>
+      `).join("");
+    }
+    function closeKbModal() {
+      document.getElementById("kbModal").style.display = "none";
+    }
+    async function addKbDoc() {
+      const title = document.getElementById("kbTitle").value.trim();
+      const tags = document.getElementById("kbTags").value.trim();
+      const content = document.getElementById("kbContent").value.trim();
+      if (!title || !content) {
+        showToast("请填写标题和排查内容");
+        return;
+      }
+      const res = await fetch("/api/kb", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: "CUSTOM_SOP", title, tags: tags || title, content }),
+      });
+      if (res.ok) {
+        document.getElementById("kbTitle").value = "";
+        document.getElementById("kbTags").value = "";
+        document.getElementById("kbContent").value = "";
+        showToast("已添加至本地 RAG 知识库");
+        openKbModal();
+      }
+    }
+    async function deleteKbDoc(id) {
+      await fetch(`/api/kb/${id}`, { method: "DELETE" });
+      openKbModal();
+    }
+
     function renderChart(records) {
       const svg = document.getElementById("trendChart");
       const pts = records.filter((r) => r.cleaned_temp_c !== null && r.cleaned_temp_c !== undefined);
       if (pts.length < 2) {
-        svg.innerHTML = `<text x="300" y="80" fill="#94a3b8" text-anchor="middle" font-size="13">等待更多有效清洗样本生成趋势图...</text>`;
+        svg.innerHTML = `<text x="300" y="80" fill="#94a3b8" text-anchor="middle" font-size="13">等待更多有效清洗样本...</text>`;
         return;
       }
       const vals = pts.map((p) => p.cleaned_temp_c);
@@ -443,11 +575,10 @@
       const span = Math.max(1, maxV - minV);
       const W = 600, H = 150, padL = 38, padR = 14, padT = 16, padB = 22;
 
-      const coords = pts.map((p, i) => {
-        const x = padL + (i / (pts.length - 1)) * (W - padL - padR);
-        const y = H - padB - ((p.cleaned_temp_c - minV) / span) * (H - padT - padB);
-        return [x.toFixed(1), y.toFixed(1), p.cleaned_temp_c];
-      });
+      const coords = pts.map((p, i) => [
+        (padL + (i / (pts.length - 1)) * (W - padL - padR)).toFixed(1),
+        (H - padB - ((p.cleaned_temp_c - minV) / span) * (H - padT - padB)).toFixed(1),
+      ]);
       const poly = coords.map((c) => `${c[0]},${c[1]}`).join(" ");
       const dots = coords.map((c) => `<circle cx="${c[0]}" cy="${c[1]}" r="2.6" fill="#38bdf8" />`).join("");
       svg.innerHTML = `
@@ -466,7 +597,8 @@
         const res = await fetch("/api/overview");
         const data = await res.json();
 
-        // 更新串口下拉列表
+        document.getElementById("faultBar").style.display = data.collector.mode === "serial" ? "none" : "flex";
+
         const portSel = document.getElementById("portSelect");
         const ports = data.collector.available_ports || [];
         if (ports.length && portSel.options.length === 0) {
@@ -483,7 +615,6 @@
           portSel.appendChild(opt);
         }
 
-        // KPI
         const s = data.stats;
         document.getElementById("kpiOnline").textContent = `${s.online_devices} / ${s.total_devices}`;
         document.getElementById("kpiRate").textContent = `${s.packet_success_rate}%`;
@@ -495,80 +626,66 @@
         document.getElementById("kpiTotalRec").textContent = `总入库记录 ${s.total_records} 条`;
         document.getElementById("lastSync").textContent = "更新于 " + new Date().toLocaleTimeString();
 
-        // Devices
         const grid = document.getElementById("devicesGrid");
-        grid.innerHTML = data.devices
-          .map((d) => {
-            const stClass = d.quality_status === "FAULT" ? "fault" : d.quality_status === "WARNING" ? "warn" : "";
-            const badgeClass = d.quality_status === "FAULT" ? "badge-fault" : d.quality_status === "WARNING" ? "badge-warn" : "badge-ok";
-            const badgeText = !d.online ? "离线/超时" : d.quality_status === "FAULT" ? "严重异常" : d.quality_status === "WARNING" ? "警告" : "在线正常";
-            const selClass = d.device_id === selectedDeviceId ? "selected" : "";
-            return `
-              <div class="dev-card ${stClass} ${selClass}" onclick="selectDevice('${d.device_id}')">
-                <div class="dev-top">
-                  <div>
-                    <div class="dev-name">${d.name}</div>
-                    <div class="dev-loc">${d.location} · Slave ID: ${d.slave_id}</div>
-                  </div>
-                  <span class="badge ${badgeClass}">${badgeText}</span>
+        grid.innerHTML = data.devices.map((d) => {
+          const stClass = d.quality_status === "FAULT" ? "fault" : d.quality_status === "WARNING" ? "warn" : "";
+          const badgeClass = d.quality_status === "FAULT" ? "badge-fault" : d.quality_status === "WARNING" ? "badge-warn" : "badge-ok";
+          const badgeText = !d.online ? "离线/超时" : d.quality_status === "FAULT" ? "严重异常" : d.quality_status === "WARNING" ? "警告" : "在线正常";
+          const selClass = d.device_id === selectedDeviceId ? "selected" : "";
+          return `
+            <div class="dev-card ${stClass} ${selClass}" onclick="selectDevice('${d.device_id}')">
+              <div class="dev-top">
+                <div>
+                  <div class="dev-name">${d.name}</div>
+                  <div class="dev-loc">${d.location} · Slave ID: ${d.slave_id}</div>
                 </div>
-                <div class="metrics">
-                  <div class="metric"><label>DS18B20 温度</label><strong>${d.temperature_c ?? "--"} °C</strong></div>
-                  <div class="metric"><label>BH1750 光照</label><strong>${d.lux ?? "--"} Lux</strong></div>
-                  <div class="metric"><label>供电电压</label><strong>${d.voltage_mv ? (d.voltage_mv / 1000).toFixed(2) + " V" : "--"}</strong></div>
-                  <div class="metric"><label>W25Q32 缓存</label><strong>${d.flash_cached} 条</strong></div>
-                </div>
-                <div class="dev-actions" onclick="event.stopPropagation()">
-                  <button onclick="toggleActuator('${d.device_id}', ${!d.actuator_on})">${d.actuator_on ? "停止电机/继电器" : "启动电机/继电器"}</button>
-                  <button class="btn-primary" onclick="runDiagnosis('${d.device_id}')">AI 诊断</button>
-                </div>
+                <span class="badge ${badgeClass}">${badgeText}</span>
               </div>
-            `;
-          })
-          .join("");
+              <div class="metrics">
+                <div class="metric"><label>DS18B20 温度</label><strong>${d.temperature_c ?? "--"} °C</strong></div>
+                <div class="metric"><label>BH1750 光照</label><strong>${d.lux ?? "--"} Lux</strong></div>
+                <div class="metric"><label>供电电压</label><strong>${d.voltage_mv ? (d.voltage_mv / 1000).toFixed(2) + " V" : "--"}</strong></div>
+                <div class="metric"><label>W25Q32 缓存</label><strong>${d.flash_cached} 条</strong></div>
+              </div>
+              <div class="dev-actions" onclick="event.stopPropagation()">
+                <button onclick="toggleActuator('${d.device_id}', ${!d.actuator_on})">${d.actuator_on ? "关闭 D1 灯" : "点亮 D1 灯"}</button>
+                <button class="btn-primary" onclick="selectDevice('${d.device_id}'); sendAgent('请对当前设备做全面体检与异常诊断', true)">Agent 体检</button>
+              </div>
+            </div>
+          `;
+        }).join("");
 
-        // Alarms
         const aList = document.getElementById("alarmList");
         if (!data.alarms.length) {
           aList.innerHTML = `<div style="font-size:12px; color:var(--muted);">当前所有终端运行正常，无活跃告警。</div>`;
         } else {
-          aList.innerHTML = data.alarms
-            .map(
-              (a) => `
-              <div class="alarm-item ${a.level}">
-                <div>
-                  <div class="alarm-msg"><strong>[${a.device_id}]</strong> ${a.message}</div>
-                  <div class="alarm-meta">${a.timestamp} · 错误码: ${a.code}</div>
-                </div>
-                <button class="btn-primary" onclick="runDiagnosis('${a.device_id}', '${a.code}')">AI诊断</button>
+          aList.innerHTML = data.alarms.map((a) => `
+            <div class="alarm-item ${a.level}">
+              <div>
+                <div class="alarm-msg"><strong>[${a.device_id}]</strong> ${a.message}</div>
+                <div class="alarm-meta">${a.timestamp} · 错误码: ${a.code}</div>
               </div>
-            `
-            )
-            .join("");
+              <button class="btn-primary btn-sm" onclick="selectDevice('${a.device_id}'); sendAgent('请排查当前告警 ${a.code}', false, '${a.code}')">Agent排查</button>
+            </div>
+          `).join("");
         }
 
-        // Packets
         const pBody = document.getElementById("packetBody");
-        pBody.innerHTML = data.packets
-          .map(
-            (p) => `
-            <tr>
-              <td>${p.timestamp.split(" ")[1] || p.timestamp}</td>
-              <td>${p.device_id} (#${p.slave_id})</td>
-              <td class="tx-hex">${p.tx_hex}</td>
-              <td class="${p.crc_ok ? "rx-hex" : "rx-err"}">${p.rx_hex}</td>
-              <td><span class="badge ${p.crc_ok ? "badge-ok" : "badge-fault"}">${p.crc_ok ? "PASS" : "FAIL"}</span></td>
-              <td>${p.latency_ms} ms</td>
-              <td style="font-family:sans-serif; color:${p.error_msg ? "#fca5a5" : "#94a3b8"}">${p.error_msg || "正常应答"}</td>
-            </tr>
-          `
-          )
-          .join("");
+        pBody.innerHTML = data.packets.map((p) => `
+          <tr>
+            <td>${p.timestamp.split(" ")[1] || p.timestamp}</td>
+            <td>${p.device_id} (#${p.slave_id})</td>
+            <td class="tx-hex">${p.tx_hex}</td>
+            <td class="${p.crc_ok ? "rx-hex" : "rx-err"}">${p.rx_hex}</td>
+            <td><span class="badge ${p.crc_ok ? "badge-ok" : "badge-fault"}">${p.crc_ok ? "PASS" : "FAIL"}</span></td>
+            <td>${p.latency_ms} ms</td>
+            <td style="font-family:sans-serif; color:${p.error_msg ? "#fca5a5" : "#94a3b8"}">${p.error_msg || "正常应答"}</td>
+          </tr>
+        `).join("");
 
-        // Chart for selected device
         const hRes = await fetch(`/api/history/${selectedDeviceId}?limit=25`);
         const hData = await hRes.json();
-        document.getElementById("chartTitle").textContent = `${selectedDeviceId} 温度清洗趋势曲线（自动剔除 -127°C / 85°C 脏值）`;
+        document.getElementById("chartTitle").textContent = `${selectedDeviceId} 温度清洗趋势曲线`;
         renderChart(hData.records || []);
       } catch (err) {
         console.error(err);
@@ -576,12 +693,16 @@
     }
 
     function selectDevice(did) {
-      selectedDeviceId = did;
-      document.getElementById("faultTarget").value = did;
+      if (selectedDeviceId !== did) {
+        selectedDeviceId = did;
+        document.getElementById("faultTarget").value = did;
+        loadChatHistory();
+      }
       refresh();
     }
 
     refresh();
+    loadChatHistory();
     setInterval(refresh, 2500);
   </script>
 </body>
