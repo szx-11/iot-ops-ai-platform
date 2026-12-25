@@ -16,6 +16,10 @@
 
 ![传感器断线告警](docs/images/fault_alarm.png)
 
+### 4. 接入 DeepSeek 大模型后的 RAG 故障排查（结合实时报文与四步 SOP）
+
+<img src="docs/images/llm_diagnosis.png" alt="DeepSeek 大模型故障诊断" width="520" />
+
 ---
 
 ## 主要功能
